@@ -1,0 +1,77 @@
+# This is a basic workflow to help you get started with Actions
+
+name: Deploy Astro site to GitHub Pages
+
+# Controls when the workflow will run
+on:
+  # Triggers the workflow on push or pull request events but only for the "main" branch
+  push:
+    branches: [ "main" ]
+
+
+  # Allows you to run this workflow manually from the Actions tab
+  workflow_dispatch:
+  # Valgfritt: la Sanity kalle denne via repository_dispatch-event
+  # (kommenter inn når du setter opp webhook fra Sanity)
+  # repository_dispatch:
+  # types: [sanity-content-updated]
+
+  # Nødvendige rettigheter for at Actions skal kunne publisere til Pages
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Tillat kun én deploy om gangen, avbryt køede kjøringer
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+jobs:
+  # This workflow contains a single job called "build"
+  build:
+    # The type of runner that the job will run on
+    runs-on: ubuntu-latest
+
+    # Steps represent a sequence of tasks that will be executed as part of the job
+    steps:
+      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
+      - name: Sjekk ut kode
+        uses: actions/checkout@v4
+
+      # Runs a single command using the runners shell
+      - name: Sett opp Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Installer avhengigheter
+        run: npm ci
+
+      - name: Bygg Astro-siden
+        run: npm run build
+        env:
+          # Legg til Sanity-variabler her hvis de trengs under bygg
+          SANITY_PROJECT_ID: ${{ secrets.SANITY_PROJECT_ID }}
+          SANITY_DATASET: ${{ secrets.SANITY_DATASET }}
+          # Kun nødvendig hvis du henter draft/upublisert innhold under bygg
+          # SANITY_API_TOKEN: ${{ secrets.SANITY_API_TOKEN }}
+
+      - name: Last opp bygg-artefakt
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+  # Runs a set of xxxxx
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy til GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
